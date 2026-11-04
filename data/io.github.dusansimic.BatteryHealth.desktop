@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Battery Health
+Comment=Charge state, level and health of every battery
+Exec=battery-health
+Icon=io.github.dusansimic.BatteryHealth
+Terminal=false
+Categories=GTK;GNOME;System;Monitor;
+Keywords=battery;power;upower;health;charge;
+StartupNotify=true

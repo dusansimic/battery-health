@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 Dušan Simić -->
+<component type="desktop-application">
+  <id>io.github.dusansimic.BatteryHealth</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>BSD-2-Clause</project_license>
+
+  <name>Battery Health</name>
+  <summary>Check the charge and wear of your batteries</summary>
+  <developer id="io.github.dusansimic">
+    <name>Dušan Simić</name>
+  </developer>
+
+  <description>
+    <p>
+      Battery Health shows every battery UPower knows about: your laptop battery,
+      wireless mice, keyboards and headsets, and UPS units.
+    </p>
+    <p>For each battery you can see:</p>
+    <ul>
+      <li>Charge level, charging state and time remaining</li>
+      <li>Health compared to the design capacity, wear and charge cycles</li>
+      <li>Charge limits, when the hardware supports them</li>
+      <li>History graphs of charge and power use</li>
+    </ul>
+  </description>
+
+  <launchable type="desktop-id">io.github.dusansimic.BatteryHealth.desktop</launchable>
+  <provides>
+    <binary>battery-health</binary>
+  </provides>
+
+  <url type="homepage">https://github.com/dusansimic/battery-health</url>
+  <url type="bugtracker">https://github.com/dusansimic/battery-health/issues</url>
+  <url type="vcs-browser">https://github.com/dusansimic/battery-health</url>
+
+  <branding>
+    <color type="primary" scheme_preference="light">#8ff0a4</color>
+    <color type="primary" scheme_preference="dark">#1c4a2b</color>
+  </branding>
+
+  <content_rating type="oars-1.1"/>
+
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>touch</control>
+  </supports>
+
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/dusansimic/battery-health/main/data/screenshots/overview.png</image>
+      <caption>Overview of all batteries</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/dusansimic/battery-health/main/data/screenshots/detail.png</image>
+      <caption>Battery details</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/dusansimic/battery-health/main/data/screenshots/history.png</image>
+      <caption>Charge and power history</caption>
+    </screenshot>
+  </screenshots>
+
+  <releases>
+    <release version="0.1.0" date="2026-10-10">
+      <description>
+        <p>Initial release.</p>
+      </description>
+    </release>
+  </releases>
+</component>

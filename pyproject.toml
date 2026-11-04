@@ -1,0 +1,57 @@
+[project]
+name = "battery-health"
+version = "0.1.0"
+description = "GTK4/libadwaita app showing charge state, level and health of every UPower battery"
+readme = "README.md"
+license = "BSD-2-Clause"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Dušan Simić", email = "dusan.simic1810@gmail.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "pycairo>=1.29",
+    "pygobject>=3.58",
+]
+
+[project.urls]
+Homepage = "https://github.com/dusansimic/battery-health"
+Issues = "https://github.com/dusansimic/battery-health/issues"
+Source = "https://github.com/dusansimic/battery-health"
+
+[project.gui-scripts]
+battery-health = "battery_health.app:main"
+
+[dependency-groups]
+dev = [
+    "basedpyright>=1.40.2",
+    "pygobject-stubs>=2.17.0",
+    "pytest>=9.1.1",
+    "pyyaml>=6.0.3",
+    "ruff>=0.17.0",
+    "types-pyyaml>=6.0.12.20260906",
+]
+
+[build-system]
+requires = ["uv_build>=0.11.32,<0.12.0"]
+build-backend = "uv_build"
+
+[tool.uv.config-settings-package]
+pygobject-stubs = { config = "Gtk4,Gdk4" }
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+# typographic characters (–, −, ×) in UI strings are intentional
+ignore = ["RUF001", "RUF002"]
+
+[tool.basedpyright]
+typeCheckingMode = "standard"
+pythonVersion = "3.14"
+# gi.repository modules are generated at runtime; stubs come from pygobject-stubs
+reportMissingModuleSource = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
