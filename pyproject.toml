@@ -74,5 +74,9 @@ testpaths = ["tests/unit", "tests/integration", "tests/ui"]
 addopts = "--strict-markers"
 pythonpath = ["tests"]
 # PyGObject 3.58 calls deprecated asyncio policy APIs on every main loop iteration
-filterwarnings = ["ignore::DeprecationWarning:gi.events"]
+filterwarnings = [
+    "ignore::DeprecationWarning:gi.events",
+    # dogtail calls the deprecated Atspi.Action.get_action_name
+    "ignore::DeprecationWarning:dogtail.accessibles.accessible_actions",
+]
 timeout = 30

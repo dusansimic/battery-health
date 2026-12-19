@@ -24,7 +24,6 @@ import dbus
 from dbusmock import MOCK_IFACE
 from dbusmock.testcase import BusType, PrivateDBus, SpawnedMock
 
-from battery_health._gi import Gio
 from battery_health.model import Props
 
 BUS_NAME: Final = "org.freedesktop.UPower"
@@ -136,6 +135,13 @@ class PrivateSystemBus:
         bus = PrivateDBus(BusType.SYSTEM)
         bus.start()  # sets DBUS_SYSTEM_BUS_ADDRESS
         self._bus = bus
+        # Import Gio here, not from battery_health._gi. That module loads Gtk 4, and dogtail
+        # (e2e tests) needs Gtk 3 in the same process.
+        import gi
+
+        gi.require_version("Gio", "2.0")
+        from gi.repository import Gio
+
         # First use of the Gio singleton, so it reads the variable we just set. Closing it
         # (bus stop) must not end the test process.
         Gio.bus_get_sync(Gio.BusType.SYSTEM, None).set_exit_on_close(False)
