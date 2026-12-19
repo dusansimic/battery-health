@@ -27,9 +27,15 @@ dev = [
     "basedpyright>=1.40.2",
     "pygobject-stubs>=2.20.0",
     "pytest>=9.2.0",
+    "pytest-timeout>=2.4.0",
+    "python-dbusmock>=0.39.0",
     "pyyaml>=6.0.5",
     "ruff>=0.17.8",
     "types-pyyaml>=6.0.12.20261217",
+]
+# Not installed by default. Needs mutter, at-spi2-core and gtk3.
+e2e = [
+    "dogtail>=2.1.2",
 ]
 
 [build-system]
@@ -63,4 +69,6 @@ reportMissingModuleSource = false
 reportUnusedCallResult = false
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests/unit", "tests/integration", "tests/ui"]
+addopts = "--strict-markers"
+timeout = 30

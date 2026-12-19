@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  UV_CACHE_DIR: /github/home/.cache/uv
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    container:
+      image: registry.fedoraproject.org/fedora:44
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          extra-packages: appstream desktop-file-utils
+      - run: mise run lint
+      - run: mise run typecheck
+      - run: mise run validate
+
+  unit:
+    runs-on: ubuntu-24.04
+    container:
+      image: registry.fedoraproject.org/fedora:44
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: mise run test:unit
+
+  integration:
+    runs-on: ubuntu-24.04
+    container:
+      image: registry.fedoraproject.org/fedora:44
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          extra-packages: dbus-daemon
+      - run: mise run test:integration
+
+  ui:
+    runs-on: ubuntu-24.04
+    container:
+      image: registry.fedoraproject.org/fedora:44
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          extra-packages: dbus-daemon dbus-tools xorg-x11-server-Xvfb mesa-dri-drivers adwaita-sans-fonts
+      - run: mise run test:ui
+
+  e2e:
+    needs: [unit]
+    # Non-blocking until 10 green runs on main.
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    container:
+      image: registry.fedoraproject.org/fedora:44
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with:
+          extra-packages: dbus-daemon dbus-tools mutter at-spi2-core gtk3 mesa-dri-drivers adwaita-sans-fonts
+      - run: mise run test:e2e
+
+  flatpak:
+    runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      options: --privileged
+    strategy:
+      matrix:
+        arch: [x86_64]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          manifest-path: io.github.dusansimic.BatteryHealth.yml
+          bundle: battery-health.flatpak
+          arch: ${{ matrix.arch }}
+          run-tests: true
+          cache-key: flatpak-builder-${{ matrix.arch }}-${{ github.sha }}
+      - run: flatpak-builder-lint --exceptions --user-exceptions flatpak-lint-exceptions.json manifest io.github.dusansimic.BatteryHealth.yml
+      - run: flatpak-builder-lint --exceptions --user-exceptions flatpak-lint-exceptions.json repo repo

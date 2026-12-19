@@ -1,0 +1,7 @@
+{
+  "io.github.dusansimic.BatteryHealth": [
+    "appid-url-not-reachable",
+    "appstream-external-screenshot-url",
+    "appstream-screenshots-not-mirrored-in-ostree"
+  ]
+}
