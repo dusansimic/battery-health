@@ -20,6 +20,8 @@ modules:
 
   - name: battery-health
     buildsystem: simple
+    # Runs test-commands. CI sets this too (run-tests: true in the action).
+    run-tests: true
     build-commands:
       - pip3 install --verbose --prefix=${FLATPAK_DEST} --no-deps --no-build-isolation --no-index .
       - install -Dm644 data/${FLATPAK_ID}.desktop -t ${FLATPAK_DEST}/share/applications
@@ -27,6 +29,9 @@ modules:
       - install -Dm644 data/icons/${FLATPAK_ID}.svg -t ${FLATPAK_DEST}/share/icons/hicolor/scalable/apps
       - install -Dm644 data/icons/${FLATPAK_ID}-symbolic.svg -t ${FLATPAK_DEST}/share/icons/hicolor/symbolic/apps
       - install -Dm644 LICENSE -t ${FLATPAK_DEST}/share/licenses/${FLATPAK_ID}
+    # Import check against the real GNOME runtime (PyGObject, libadwaita).
+    test-commands:
+      - python3 -c 'import battery_health.app'
     sources:
       - type: dir
         path: .

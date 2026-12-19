@@ -3,9 +3,14 @@
 #MISE depends=["flatpak:build"]
 set -euo pipefail
 
+# Exceptions are in flatpak-lint-exceptions.json (JSON has no comments, so the reasons are here):
+# - appid-url-not-reachable: the linter derives the URL from the app ID (.../batteryhealth),
+#   but the repo is named battery-health.
+# - appstream-*screenshot*: Flathub mirrors screenshots only after publishing.
+
 exec tools/flatpak-container.sh -- sh -uc '
   status=0
-  flatpak-builder-lint manifest "$0.yml" || status=1
-  flatpak-builder-lint repo repo || status=1
+  flatpak-builder-lint --exceptions --user-exceptions flatpak-lint-exceptions.json manifest "$0.yml" || status=1
+  flatpak-builder-lint --exceptions --user-exceptions flatpak-lint-exceptions.json repo repo || status=1
   exit $status
 ' "$FLATPAK_ID"

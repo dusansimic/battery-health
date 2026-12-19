@@ -12,7 +12,7 @@ import yaml
 
 from battery_health import APP_ID, __version__
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data"
 
 

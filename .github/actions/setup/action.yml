@@ -1,0 +1,30 @@
+name: Set up
+description: Install system packages, mise and Python dependencies in the Fedora container
+inputs:
+  extra-packages:
+    description: Extra dnf packages for this job (space separated)
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: Install system packages
+      shell: bash
+      run: |
+        dnf -y install --setopt=install_weak_deps=False \
+          git curl tar xz gcc pkgconf-pkg-config gobject-introspection-devel \
+          cairo-devel cairo-gobject-devel python3-devel dbus-devel glib2-devel \
+          gtk4 libadwaita ${{ inputs.extra-packages }}
+        git config --global --add safe.directory "$GITHUB_WORKSPACE"
+    - uses: jdx/mise-action@v5
+      with:
+        cache: true
+    # Keeps built wheels (PyGObject, dbus-python) between runs.
+    - uses: actions/cache@v6
+      with:
+        path: ${{ env.UV_CACHE_DIR }}
+        key: uv-fedora44-${{ hashFiles('uv.lock') }}
+        restore-keys: uv-fedora44-
+    - name: Install Python dependencies
+      shell: bash
+      run: mise run sync

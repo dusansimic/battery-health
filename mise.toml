@@ -37,10 +37,40 @@ depends = ["sync"]
 env = { BATTERY_HEALTH_DEBUG = "1" }
 run = "uv run battery-health"
 
-[tasks.test]
-description = "Run the tests"
+[tasks."test:unit"]
+description = "Run the unit tests"
 depends = ["sync"]
-run = "uv run pytest"
+run = "uv run pytest tests/unit"
+
+# pytest exits with 5 when no tests are collected. Treat that as success.
+[tasks."test:integration"]
+description = "Run the integration tests (UPowerClient against a mock UPower)"
+depends = ["sync"]
+run = "uv run pytest tests/integration || [ $? -eq 5 ]"
+
+# Needs dbus-run-session and xvfb-run. The window never shows on your screen.
+[tasks."test:ui"]
+description = "Run the UI tests on a virtual display"
+depends = ["sync"]
+env = { GDK_BACKEND = "x11", GSK_RENDERER = "cairo", GSETTINGS_BACKEND = "memory", GDK_DEBUG = "no-portals", GTK_A11Y = "test", NO_AT_BRIDGE = "1" }
+run = "dbus-run-session -- xvfb-run -a sh -c 'uv run pytest tests/ui || [ $? -eq 5 ]'"
+
+# Needs mutter, at-spi2-core and gtk3. The e2e group is not in the default sync.
+[tasks."test:e2e"]
+description = "Run the end-to-end tests with dogtail"
+depends = ["sync"]
+run = "uv run --group e2e pytest tests/e2e || [ $? -eq 5 ]"
+
+[tasks.test]
+description = "Run the unit, integration and UI tests"
+depends = ["test:unit", "test:integration", "test:ui"]
+
+[tasks.validate]
+description = "Validate the AppStream metainfo and the desktop file"
+run = [
+  "appstreamcli validate --no-net data/$FLATPAK_ID.metainfo.xml",
+  "desktop-file-validate data/$FLATPAK_ID.desktop",
+]
 
 [tasks.lint]
 description = "Check code with ruff"
@@ -58,8 +88,8 @@ depends = ["sync"]
 run = "uv run basedpyright"
 
 [tasks.check]
-description = "Lint, type check and test"
-depends = ["lint", "typecheck", "test"]
+description = "Lint, type check, validate metadata and test"
+depends = ["lint", "typecheck", "validate", "test"]
 
 [tasks.outdated]
 description = "Show Python dependencies with newer versions"

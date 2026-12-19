@@ -28,9 +28,14 @@ dev = [
     { name = "basedpyright" },
     { name = "pygobject-stubs" },
     { name = "pytest" },
+    { name = "pytest-timeout" },
+    { name = "python-dbusmock" },
     { name = "pyyaml" },
     { name = "ruff" },
     { name = "types-pyyaml" },
+]
+e2e = [
+    { name = "dogtail" },
 ]
 
 [package.metadata]
@@ -44,10 +49,13 @@ dev = [
     { name = "basedpyright", specifier = ">=1.40.2" },
     { name = "pygobject-stubs", specifier = ">=2.20.0" },
     { name = "pytest", specifier = ">=9.2.0" },
+    { name = "pytest-timeout", specifier = ">=2.4.0" },
+    { name = "python-dbusmock", specifier = ">=0.39.0" },
     { name = "pyyaml", specifier = ">=6.0.5" },
     { name = "ruff", specifier = ">=0.17.8" },
     { name = "types-pyyaml", specifier = ">=6.0.12.20261217" },
 ]
+e2e = [{ name = "dogtail", specifier = ">=2.1.2" }]
 
 [[package]]
 name = "colorama"
@@ -56,6 +64,21 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/d8/53/6f443c9a4a8358a93a6792e2acffb9d9d5cb0a5cfd8802644b7b1c9a02e4/colorama-0.4.6.tar.gz", hash = "sha256:08695f5cb7ed6e0531a20572697297273c47b8cae5a63ffc6d6ed5c201be6e44", size = 27697, upload-time = "2022-10-25T02:36:22.414Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/d1/d6/3965ed04c63042e047cb6a3e6ed1a63a35087b6a609aa3a15ed8ac56c221/colorama-0.4.6-py2.py3-none-any.whl", hash = "sha256:4f1d9991f5acc0ca119f9d443620b77f9d6b33703e51011c16baf57afb285fc6", size = 25335, upload-time = "2022-10-25T02:36:20.889Z" },
+]
+
+[[package]]
+name = "dbus-python"
+version = "1.5.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/f3/cc/23f24bc7cbfec3a0ab508b7e11bc98837d77a91445d5f666a8545353a147/dbus_python-1.5.1.tar.gz", hash = "sha256:57423cf87d09b7d084f420b55b737fe654c33339b06df77945620d97795c6ac4", size = 205464, upload-time = "2026-10-23T13:47:13.997Z" }
+
+[[package]]
+name = "dogtail"
+version = "2.1.2"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/b3/f2/ad6e96466f774ebf5f74c3f72e4ae407cb935380f9d1573e9ef976c761f7/dogtail-2.1.2.tar.gz", hash = "sha256:1110f797ef94ad2778f597bd9869acb9abbecb228974ea9107833734c4bd3ca9", size = 206901, upload-time = "2026-10-26T13:40:28.922Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c8/c8/9ff40b22138e2db900d92e2785a1f7f94621ecc379cfdb460526ddb41134/dogtail-2.1.2-py3-none-any.whl", hash = "sha256:d53c8726d46c4af1c56da3006ee04ed5312e0490b1988d695a1213db5b581ca5", size = 149453, upload-time = "2026-10-26T13:40:27.809Z" },
 ]
 
 [[package]]
@@ -160,6 +183,30 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/79/42/bb4641652e58dedeac2ec51abc1f8cae4fee4ec63899a0999016229a0f2a/pytest-9.2.0.tar.gz", hash = "sha256:97c4f3b1f3c7414aa36465e09b8220f1d03627993bd51b1282e193753c80557b", size = 1797555, upload-time = "2026-10-27T21:30:20.728Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/51/39/1f5d8c8877a0fa327db959c19341d4be61660de1ab6b7391f9eb805bcd67/pytest-9.2.0-py3-none-any.whl", hash = "sha256:07acdcf88ec174f907dc01af70bf52d49b014bbab03faeeade31c96b18c2e588", size = 411776, upload-time = "2026-10-27T21:30:19.131Z" },
+]
+
+[[package]]
+name = "pytest-timeout"
+version = "2.4.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pytest" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/ac/82/4c9ecabab13363e72d880f2fb504c5f750433b2b6f16e99f4ec21ada284c/pytest_timeout-2.4.0.tar.gz", hash = "sha256:7e68e90b01f9eff71332b25001f85c75495fc4e3a836701876183c4bcfd0540a", size = 17973, upload-time = "2025-05-05T19:44:34.99Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/fa/b6/3127540ecdf1464a00e5a01ee60a1b09175f6913f0644ac748494d9c4b21/pytest_timeout-2.4.0-py3-none-any.whl", hash = "sha256:c42667e5cdadb151aeb5b26d114aff6bdf5a907f176a007a30b940d3d865b5c2", size = 14382, upload-time = "2025-05-05T19:44:33.502Z" },
+]
+
+[[package]]
+name = "python-dbusmock"
+version = "0.39.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "dbus-python" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/05/81/5a49f83d904e8d91f57b4936f57fbe7ddd7e47c64afc19760e3d0892d4ba/python_dbusmock-0.39.0.tar.gz", hash = "sha256:ca5483c0d3dc33d0208c680f8696b47a80a6e971b19ec240cefc2c252f44e03e", size = 112316, upload-time = "2026-12-14T07:46:51.483Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d2/a8/48d69c17906209a3d9b6696e3ad7c9197786c95592a93022a1bfe22ece51/python_dbusmock-0.39.0-py3-none-any.whl", hash = "sha256:ec460ad018bb45664f9f5fdc79f6ac486b2ffb6b85893783f95ada95d576e3df", size = 70487, upload-time = "2026-12-14T07:46:50.265Z" },
 ]
 
 [[package]]
