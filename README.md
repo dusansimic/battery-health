@@ -70,7 +70,7 @@ vendored module with
 uv run --project <flatpak-builder-tools>/pip --with pyyaml \
   python <flatpak-builder-tools>/pip/flatpak-pip-generator.py \
   --runtime org.gnome.Sdk//51 --prefer-wheels=uv-build --build-only --yaml \
-  -o flatpak/python3-uv-build 'uv_build>=0.11.32,<0.12.0'
+  -o flatpak/python3-uv-build 'uv_build>=0.14.0,<0.15.0'
 ```
 
 ### uv tool
