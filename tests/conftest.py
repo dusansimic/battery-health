@@ -1,4 +1,7 @@
+from collections.abc import Iterator
+
 import pytest
+from upower_mock import PrivateSystemBus, UPowerMock
 
 from battery_health.model import Props
 
@@ -69,3 +72,26 @@ def line_power() -> Props:
 @pytest.fixture
 def garbage() -> Props:
     return {"Type": 99, "State": 42, "Technology": "x", "BatteryLevel": None, "Percentage": "n/a"}
+
+
+# --- fake UPower (integration and UI tiers only) ----------------------------
+# Unit tests never request these fixtures, so they need no dbus-daemon.
+
+
+@pytest.fixture(scope="session")
+def system_bus() -> Iterator[PrivateSystemBus]:
+    """Private system bus for the whole test run."""
+    bus = PrivateSystemBus()
+    bus.start()
+    yield bus
+    bus.stop()
+
+
+@pytest.fixture
+def upower(system_bus: PrivateSystemBus) -> Iterator[UPowerMock]:
+    """A fresh, running fake UPower daemon without devices."""
+    _ = system_bus
+    mock = UPowerMock()
+    mock.start()
+    yield mock
+    mock.stop()

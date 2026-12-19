@@ -42,18 +42,17 @@ description = "Run the unit tests"
 depends = ["sync"]
 run = "uv run pytest tests/unit"
 
-# pytest exits with 5 when no tests are collected. Treat that as success.
 [tasks."test:integration"]
 description = "Run the integration tests (UPowerClient against a mock UPower)"
 depends = ["sync"]
-run = "uv run pytest tests/integration || [ $? -eq 5 ]"
+run = "uv run pytest tests/integration"
 
 # Needs dbus-run-session and xvfb-run. The window never shows on your screen.
 [tasks."test:ui"]
 description = "Run the UI tests on a virtual display"
 depends = ["sync"]
 env = { GDK_BACKEND = "x11", GSK_RENDERER = "cairo", GSETTINGS_BACKEND = "memory", GDK_DEBUG = "no-portals", GTK_A11Y = "test", NO_AT_BRIDGE = "1" }
-run = "dbus-run-session -- xvfb-run -a sh -c 'uv run pytest tests/ui || [ $? -eq 5 ]'"
+run = "dbus-run-session -- xvfb-run -a uv run pytest tests/ui"
 
 # Needs mutter, at-spi2-core and gtk3. The e2e group is not in the default sync.
 [tasks."test:e2e"]
