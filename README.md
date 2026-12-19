@@ -1,5 +1,7 @@
 # Battery Health
 
+[![CI](https://github.com/dusansimic/battery-health/actions/workflows/ci.yml/badge.svg)](https://github.com/dusansimic/battery-health/actions/workflows/ci.yml)
+
 GTK4 + libadwaita app that shows the charging state, charge level and health of
 every battery UPower can see: laptop batteries, UPSes and peripherals (mice,
 keyboards, headsets…). Includes charge and power history graphs.
@@ -16,10 +18,32 @@ in the project directory. It installs these tools:
 - Python 3.14. It matches the GNOME 51 Flatpak runtime.
 - uv 0.14. uv uses the Python from mise. It never downloads its own.
 
-PyGObject is built from source, so these system packages are needed (Fedora):
+PyGObject and dbus-python are built from source, so these system packages are
+needed (Fedora).
+
+Build and run:
 
 ```sh
-sudo dnf install gtk4 libadwaita upower gobject-introspection-devel cairo-devel python3-devel
+sudo dnf install gtk4 libadwaita upower gobject-introspection-devel \
+  cairo-devel cairo-gobject-devel python3-devel dbus-devel glib2-devel
+```
+
+Integration and UI tests (`test:integration`, `test:ui`):
+
+```sh
+sudo dnf install dbus-daemon dbus-tools xorg-x11-server-Xvfb
+```
+
+E2E tests (`test:e2e`):
+
+```sh
+sudo dnf install mutter at-spi2-core gtk3
+```
+
+Validation (`validate`):
+
+```sh
+sudo dnf install appstream desktop-file-utils
 ```
 
 ## Development
@@ -30,23 +54,48 @@ Run all tasks with mise. Run `mise tasks` to list them.
 mise install        # one-time: install Python and uv
 mise run run        # run the app
 mise run run:debug  # run the app with BATTERY_HEALTH_DEBUG=1 (logs D-Bus snapshots)
-mise run check      # lint, typecheck and test
+mise run check      # lint, typecheck, validate and test
 ```
 
-| Task          | What it does                                                   |
-| ------------- | -------------------------------------------------------------- |
-| `run`         | Run the app.                                                   |
-| `run:debug`   | Run the app and log D-Bus snapshots (`BATTERY_HEALTH_DEBUG=1`). |
-| `check`       | Run `lint`, `typecheck` and `test`.                            |
-| `lint`        | Check the code with ruff (lint and format check).              |
-| `fmt`         | Fix lint findings and format the code.                         |
-| `typecheck`   | Type check with basedpyright (recommended mode).               |
-| `test`        | Run the tests with pytest.                                     |
-| `outdated`    | Show dependencies that have newer versions.                    |
-| `screenshots` | Render the README and AppStream screenshots.                   |
-| `sync`        | Install dependencies from `uv.lock`. Other tasks run it first. |
+| Task               | What it does                                                    |
+| ------------------ | --------------------------------------------------------------- |
+| `run`              | Run the app.                                                    |
+| `run:debug`        | Run the app and log D-Bus snapshots (`BATTERY_HEALTH_DEBUG=1`). |
+| `check`            | Run `lint`, `typecheck`, `validate` and `test`.                 |
+| `lint`             | Check the code with ruff (lint and format check).               |
+| `fmt`              | Fix lint findings and format the code.                          |
+| `typecheck`        | Type check with basedpyright (recommended mode).                |
+| `test`             | Run the unit, integration and UI tests.                         |
+| `test:unit`        | Run the unit tests.                                             |
+| `test:integration` | Run the integration tests (mock UPower).                        |
+| `test:ui`          | Run the UI tests on a virtual display (Xvfb).                   |
+| `test:e2e`         | Run the end-to-end tests with dogtail. Not part of `test`.      |
+| `validate`         | Validate the AppStream metainfo and the desktop file.           |
+| `outdated`         | Show dependencies that have newer versions.                     |
+| `screenshots`      | Render the README and AppStream screenshots.                    |
+| `sync`             | Install dependencies from `uv.lock`. Other tasks run it first.  |
 
 `pyproject.toml` configures `pygobject-stubs` for GTK 4 (`[tool.uv.config-settings-package]`).
+
+### Tests
+
+There are four tiers:
+
+| Tier        | Directory           | What it tests                                  |
+| ----------- | ------------------- | ---------------------------------------------- |
+| Unit        | `tests/unit`        | Pure Python code (`model.py`, `format.py`).    |
+| Integration | `tests/integration` | `UPowerClient` against a fake UPower.          |
+| UI          | `tests/ui`          | `MainWindow` on a virtual display.             |
+| E2E         | `tests/e2e`         | The running app, through the accessibility tree. |
+
+Integration and UI tests use a fake UPower from python-dbusmock. It runs on a
+private system bus. The code is in `tests/upower_mock.py`.
+
+UI tests run on Xvfb. The windows do not show on your screen.
+
+E2E tests use dogtail in hermetic mode. Each run starts its own mutter and
+AT-SPI. The `test` task does not run them. Their dependencies are in the uv
+group `e2e`. The default sync does not install this group.
 
 ### Code layout
 
@@ -78,10 +127,17 @@ flatpak run io.github.dusansimic.BatteryHealth
 `flatpak:install` needs Flatpak on the host. It installs the bundle for your
 user. If you use several worktrees, the last install wins.
 
-Until the repository is public, the linter reports these errors:
-`appid-url-not-reachable`, `appstream-screenshots-not-mirrored-in-ostree` and
-`appstream-external-screenshot-url`. The screenshot URLs in the metainfo point
-at `data/screenshots/` on GitHub.
+`flatpak:build` also runs a small import test. It is a `test-commands` entry
+in the manifest.
+
+`flatpak-lint-exceptions.json` lists three accepted linter errors:
+
+- `appid-url-not-reachable`: The linter builds the URL
+  `github.com/dusansimic/batteryhealth` from the app ID. The repository is
+  named `battery-health`.
+- `appstream-external-screenshot-url` and
+  `appstream-screenshots-not-mirrored-in-ostree`: Only Flathub can fix these
+  two screenshot errors.
 
 When the `uv_build` version range in `pyproject.toml` changes, regenerate the
 vendored module:
@@ -120,6 +176,20 @@ mise run screenshots
   design capacity data (most peripherals), health is shown as unknown.
 - Devices that only report a coarse level (`BatteryLevel`) show the level name
   (e.g. "High") and a 4-step bar instead of a percentage.
+
+## CI
+
+The GitHub Actions workflow is `.github/workflows/ci.yml`. It has these jobs:
+
+- `lint`: ruff, basedpyright and `validate`.
+- `unit`, `integration`, `ui`: the matching test tiers.
+- `e2e`: the end-to-end tests. It does not block the workflow for now.
+- `flatpak`: builds the Flatpak, runs the import check inside the GNOME 51
+  runtime and runs `flatpak-builder-lint`.
+
+The test jobs run in a `fedora:44` container. They call the same mise tasks as
+local development. Dependabot updates the actions and the uv dependencies every
+week.
 
 ## License
 
