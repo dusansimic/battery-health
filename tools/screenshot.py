@@ -11,19 +11,24 @@ import argparse
 
 import gi
 
-gi.require_version("Adw", "1")
-gi.require_version("Graphene", "1.0")
-gi.require_version("Gtk", "4.0")
-from gi.repository import Adw, Gio, GLib, Graphene, Gtk  # noqa: E402
+from battery_health._gi import Adw, Gio, GLib, Gtk
+from battery_health.app import BatteryHealthApp
+from battery_health.widgets.detail_page import DetailPage
+from battery_health.window import MainWindow
 
-from battery_health.app import BatteryHealthApp  # noqa: E402
-from battery_health.widgets.detail_page import DetailPage  # noqa: E402
-from battery_health.window import MainWindow  # noqa: E402
+gi.require_version("Graphene", "1.0")
+from gi.repository import Graphene  # noqa: E402
 
 SETTLE_MS = 1500
 RENDER_MS = 3000
 RETRY_MS = 250
 MAX_TRIES = 20
+
+
+class Args(argparse.Namespace):
+    page: str = "overview"
+    dark: bool = False
+    output: str = ""
 
 
 def snapshot(window: Gtk.Window, path: str) -> bool:
@@ -50,12 +55,16 @@ def find_scroller(widget: Gtk.Widget) -> Gtk.ScrolledWindow | None:
     return None
 
 
+def pin_to_end(adj: Gtk.Adjustment) -> None:
+    adj.set_value(adj.get_upper())
+
+
 def scroll_to_end(page: Gtk.Widget) -> None:
     scroller = find_scroller(page)
     if scroller is not None:
         # content keeps growing while history loads; stay pinned to the bottom
         adj = scroller.get_vadjustment()
-        adj.connect("changed", lambda a: a.set_value(a.get_upper()))
+        adj.connect("changed", pin_to_end)
         adj.set_value(adj.get_upper())
 
 
@@ -64,7 +73,7 @@ def main() -> None:
     parser.add_argument("--page", choices=("overview", "detail", "history"), default="overview")
     parser.add_argument("--dark", action="store_true", help="force the dark style")
     parser.add_argument("-o", "--output", required=True, help="PNG file to write")
-    args = parser.parse_args()
+    args = parser.parse_args(namespace=Args())
 
     app = BatteryHealthApp()
     app.set_flags(app.get_flags() | Gio.ApplicationFlags.NON_UNIQUE)

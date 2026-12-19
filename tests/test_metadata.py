@@ -6,6 +6,7 @@ import configparser
 import tomllib
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from typing import cast
 
 import yaml
 
@@ -21,7 +22,7 @@ def _metainfo() -> ET.Element:
 
 def _desktop() -> configparser.SectionProxy:
     parser = configparser.ConfigParser(interpolation=None)
-    parser.optionxform = str  # type: ignore[assignment]  # keys are case-sensitive
+    parser.optionxform = str  # pyright: ignore[reportAttributeAccessIssue]  # keys are case-sensitive
     parser.read(DATA / f"{APP_ID}.desktop", encoding="utf-8")
     return parser["Desktop Entry"]
 
@@ -61,5 +62,5 @@ def test_screenshots_exist() -> None:
 
 
 def test_manifest_id() -> None:
-    manifest = yaml.safe_load((ROOT / f"{APP_ID}.yml").read_text())
+    manifest = cast("dict[str, object]", yaml.safe_load((ROOT / f"{APP_ID}.yml").read_text()))
     assert manifest["id"] == APP_ID

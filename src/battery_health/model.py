@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import IntEnum
-from typing import Any, Literal, Self
+from typing import Literal, Self
+
+# D-Bus property values are dynamic; callers must treat them as untrusted.
+Props = dict[str, object]
 
 HealthGrade = Literal["good", "fair", "poor", "unknown"]
 
@@ -14,10 +18,12 @@ HEALTH_FAIR = 60.0
 
 class _SafeIntEnum(IntEnum):
     @classmethod
-    def parse(cls, value: Any) -> Self:
+    def parse(cls, value: object) -> Self:
+        if not isinstance(value, int | float | str):
+            return cls(0)
         try:
             return cls(int(value))
-        except TypeError, ValueError:
+        except ValueError:
             return cls(0)
 
 
@@ -170,7 +176,7 @@ class WarningLevel(_SafeIntEnum):
 
 
 # D-Bus property name -> (field name, converter)
-_PROPS: dict[str, tuple[str, Any]] = {
+_PROPS: dict[str, tuple[str, Callable[..., object]]] = {
     "NativePath": ("native_path", str),
     "Vendor": ("vendor", str),
     "Model": ("model", str),
@@ -249,8 +255,8 @@ class DeviceSnapshot:
     capacity_level: str = ""
 
     @classmethod
-    def from_props(cls, object_path: str, props: dict[str, Any]) -> DeviceSnapshot:
-        kwargs: dict[str, Any] = {}
+    def from_props(cls, object_path: str, props: Props) -> DeviceSnapshot:
+        kwargs: dict[str, object] = {}
         for dbus_name, (field_name, convert) in _PROPS.items():
             if dbus_name not in props:
                 continue
@@ -258,7 +264,7 @@ class DeviceSnapshot:
                 kwargs[field_name] = convert(props[dbus_name])
             except TypeError, ValueError:
                 continue
-        return cls(object_path=object_path, **kwargs)
+        return cls(object_path=object_path, **kwargs)  # pyright: ignore[reportArgumentType]
 
     # --- identity -------------------------------------------------------
 

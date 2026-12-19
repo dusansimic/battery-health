@@ -1,8 +1,8 @@
-from typing import Any
-
 import pytest
 
-BAT0: dict[str, Any] = {
+from battery_health.model import Props
+
+BAT0: Props = {
     "NativePath": "BAT0",
     "Vendor": "BYD",
     "Model": "5B11H56369",
@@ -37,35 +37,35 @@ BAT0: dict[str, Any] = {
 
 
 @pytest.fixture
-def bat0() -> dict[str, Any]:
+def bat0() -> Props:
     return dict(BAT0)
 
 
 @pytest.fixture
-def worn() -> dict[str, Any]:
+def worn() -> Props:
     return BAT0 | {"EnergyFull": 38.0, "Capacity": 38.0 / 54.72 * 100}
 
 
 @pytest.fixture
-def mouse_coarse() -> dict[str, Any]:
+def mouse_coarse() -> Props:
     return {"Type": 5, "Model": "MX Master 3", "BatteryLevel": 7, "Percentage": 0.0, "State": 2}
 
 
 @pytest.fixture
-def mouse_pct() -> dict[str, Any]:
+def mouse_pct() -> Props:
     return {"Type": 5, "Model": "M720", "BatteryLevel": 1, "Percentage": 64.0, "State": 2}
 
 
 @pytest.fixture
-def ups() -> dict[str, Any]:
+def ups() -> Props:
     return {"Type": 3, "Vendor": "APC", "Percentage": 100.0, "State": 4}
 
 
 @pytest.fixture
-def line_power() -> dict[str, Any]:
+def line_power() -> Props:
     return {"Type": 1, "Online": True, "PowerSupply": True}
 
 
 @pytest.fixture
-def garbage() -> dict[str, Any]:
+def garbage() -> Props:
     return {"Type": 99, "State": 42, "Technology": "x", "BatteryLevel": None, "Percentage": "n/a"}

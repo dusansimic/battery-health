@@ -5,24 +5,20 @@ from __future__ import annotations
 import logging
 import sys
 from pathlib import Path
+from typing import override
 
-import gi
-
-gi.require_version("Adw", "1")
-gi.require_version("Gdk", "4.0")
-gi.require_version("Gtk", "4.0")
-from gi.repository import Adw, Gdk, Gio, Gtk  # noqa: E402
-
-from . import APP_ID, WEBSITE, __version__  # noqa: E402
-from .upower import DEBUG, UPowerClient  # noqa: E402
-from .window import MainWindow  # noqa: E402
+from . import APP_ID, WEBSITE, __version__
+from ._gi import Adw, Gdk, Gio, Gtk
+from .upower import DEBUG, UPowerClient
+from .window import MainWindow
 
 
 class BatteryHealthApp(Adw.Application):
     def __init__(self) -> None:
         super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
-        self.client = UPowerClient()
+        self.client: UPowerClient = UPowerClient()
 
+    @override
     def do_startup(self) -> None:
         Adw.Application.do_startup(self)
         Gtk.Window.set_default_icon_name(APP_ID)
@@ -34,7 +30,7 @@ class BatteryHealthApp(Adw.Application):
                 display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
             )
 
-        for name, callback in (("about", self._on_about), ("quit", lambda *_: self.quit())):
+        for name, callback in (("about", self._on_about), ("quit", self._on_quit)):
             action = Gio.SimpleAction(name=name)
             action.connect("activate", callback)
             self.add_action(action)
@@ -44,15 +40,20 @@ class BatteryHealthApp(Adw.Application):
 
         self.client.start()
 
+    @override
     def do_activate(self) -> None:
         window = self.get_active_window() or MainWindow(self, self.client)
         window.present()
 
+    @override
     def do_shutdown(self) -> None:
         try:
             self.client.stop()
         finally:
             Adw.Application.do_shutdown(self)
+
+    def _on_quit(self, *_args: object) -> None:
+        self.quit()
 
     def _on_about(self, *_args: object) -> None:
         about = Adw.AboutDialog(

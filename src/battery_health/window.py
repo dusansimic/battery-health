@@ -2,16 +2,11 @@
 
 from __future__ import annotations
 
-import gi
-
-gi.require_version("Adw", "1")
-gi.require_version("Gtk", "4.0")
-from gi.repository import Adw, Gio, GObject, Gtk  # noqa: E402
-
-from .model import is_battery_device  # noqa: E402
-from .upower import DeviceProxy, UPowerClient  # noqa: E402
-from .widgets.detail_page import DetailPage  # noqa: E402
-from .widgets.device_card import DeviceCard  # noqa: E402
+from ._gi import Adw, Gio, GObject, Gtk
+from .model import is_battery_device
+from .upower import DeviceProxy, UPowerClient
+from .widgets.detail_page import DetailPage
+from .widgets.device_card import DeviceCard
 
 CARD_WIDTH = 560
 MAX_COLUMNS = 3
@@ -22,10 +17,10 @@ class MainWindow(Adw.ApplicationWindow):
         super().__init__(application=app, title="Battery Health")
         self.set_default_size(960, 700)
         self.set_size_request(360, 400)
-        self.client = client
+        self.client: UPowerClient = client
         self.cards: dict[str, DeviceCard] = {}
 
-        self.nav = Adw.NavigationView()
+        self.nav: Adw.NavigationView = Adw.NavigationView()
         self.set_content(self.nav)
 
         view = Adw.ToolbarView()
@@ -46,16 +41,17 @@ class MainWindow(Adw.ApplicationWindow):
             </section></menu></interface>""",
             -1,
         ).get_object("m")
-        menu.set_menu_model(model)  # type: ignore[arg-type]
+        if isinstance(model, Gio.MenuModel):
+            menu.set_menu_model(model)
         header.pack_end(menu)
 
-        self.ac = Gtk.Label()
+        self.ac: Gtk.Label = Gtk.Label()
         self.ac.add_css_class("ac-indicator")
         header.pack_end(self.ac)
         view.add_top_bar(header)
 
         # content states
-        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
+        self.stack: Gtk.Stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
         spinner = Adw.Spinner(halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
         spinner.set_size_request(48, 48)
         self.stack.add_named(spinner, "loading")
@@ -78,13 +74,13 @@ class MainWindow(Adw.ApplicationWindow):
                 icon_name="dialog-error-symbolic",
                 title="UPower Is Not Available",
                 description="The <tt>org.freedesktop.UPower</tt> service is not running "
-                "on the system bus.",
+                + "on the system bus.",
                 child=retry,
             ),
             "error",
         )
 
-        self.flow = Gtk.FlowBox(
+        self.flow: Gtk.FlowBox = Gtk.FlowBox(
             selection_mode=Gtk.SelectionMode.NONE,
             homogeneous=True,
             min_children_per_line=1,
@@ -94,7 +90,8 @@ class MainWindow(Adw.ApplicationWindow):
             valign=Gtk.Align.START,
         )
         self.flow.set_sort_func(self._sort)
-        self.clamp = clamp = Adw.Clamp(maximum_size=CARD_WIDTH, child=self.flow)
+        clamp = Adw.Clamp(maximum_size=CARD_WIDTH, child=self.flow)
+        self.clamp: Adw.Clamp = clamp
         clamp.set_margin_top(24)
         clamp.set_margin_bottom(24)
         clamp.set_margin_start(16)
@@ -112,10 +109,10 @@ class MainWindow(Adw.ApplicationWindow):
         self.add_action(action)
 
         # client
-        self._handlers = [
+        self._handlers: list[int] = [
             client.connect("device-added", self._on_device_added),
             client.connect("device-removed", self._on_device_removed),
-            client.connect("ac-changed", lambda _c, online: self._update_ac(online)),
+            client.connect("ac-changed", self._on_ac_changed),
             client.connect("status-changed", lambda *_: self._update_stack()),
         ]
         for device in client.devices.values():
@@ -126,9 +123,14 @@ class MainWindow(Adw.ApplicationWindow):
     # --- device list ---------------------------------------------------------
 
     def _sort(self, a: Gtk.FlowBoxChild, b: Gtk.FlowBoxChild) -> int:
-        ka = a.get_child().device.snapshot.sort_key  # type: ignore[union-attr]
-        kb = b.get_child().device.snapshot.sort_key  # type: ignore[union-attr]
+        ka, kb = (self._card_of(child).device.snapshot.sort_key for child in (a, b))
         return (ka > kb) - (ka < kb)
+
+    @staticmethod
+    def _card_of(child: Gtk.FlowBoxChild) -> DeviceCard:
+        card = child.get_child()
+        assert isinstance(card, DeviceCard)
+        return card
 
     def _on_device_added(self, _client: UPowerClient, device: GObject.Object) -> None:
         assert isinstance(device, DeviceProxy)
@@ -156,6 +158,9 @@ class MainWindow(Adw.ApplicationWindow):
         self.nav.push(DetailPage(card.device))
 
     # --- states --------------------------------------------------------------
+
+    def _on_ac_changed(self, _client: UPowerClient, online: bool) -> None:
+        self._update_ac(online)
 
     def _update_ac(self, online: bool) -> None:
         self.ac.set_label("⚡ On AC power" if online else "On battery")

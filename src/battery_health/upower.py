@@ -9,14 +9,10 @@ from __future__ import annotations
 import logging
 import os
 from collections.abc import Callable
-from typing import Any
+from typing import ClassVar, cast
 
-import gi
-
-gi.require_version("Gio", "2.0")
-from gi.repository import Gio, GLib, GObject  # noqa: E402
-
-from .model import DeviceSnapshot, HistoryPoint, clean_history  # noqa: E402
+from ._gi import Gio, GLib, GObject
+from .model import DeviceSnapshot, HistoryPoint, Props, clean_history
 
 log = logging.getLogger(__name__)
 
@@ -30,28 +26,42 @@ DEBUG = os.environ.get("BATTERY_HEALTH_DEBUG") == "1"
 HistoryCallback = Callable[[list[HistoryPoint]], None]
 
 
-def _cached_props(proxy: Gio.DBusProxy) -> dict[str, Any]:
-    props: dict[str, Any] = {}
+def _unpack(variant: GLib.Variant) -> object:
+    """``GLib.Variant.unpack()`` is typed ``Any``; D-Bus data is untrusted, so use ``object``."""
+    return cast("object", variant.unpack())
+
+
+def _unpack_reply(variant: GLib.Variant) -> object:
+    """Return the single value of a one-element reply tuple such as ``(as)``."""
+    reply = _unpack(variant)
+    items = cast("tuple[object, ...]", reply) if isinstance(reply, tuple) else ()
+    if len(items) != 1:
+        raise TypeError(f"unexpected D-Bus reply: {reply!r}")
+    return items[0]
+
+
+def _cached_props(proxy: Gio.DBusProxy) -> Props:
+    props: Props = {}
     for name in proxy.get_cached_property_names() or []:
         value = proxy.get_cached_property(name)
         if value is not None:
-            props[name] = value.unpack()
+            props[name] = _unpack(value)
     return props
 
 
 class DeviceProxy(GObject.Object):
     """One UPower device. Emits ``changed`` whenever its properties change."""
 
-    __gsignals__ = {  # noqa: RUF012
+    __gsignals__: ClassVar[dict[str, tuple[GObject.SignalFlags, type | None, tuple[type, ...]]]] = {
         "changed": (GObject.SignalFlags.RUN_FIRST, None, ()),
     }
 
     def __init__(self, proxy: Gio.DBusProxy) -> None:
         super().__init__()
-        self._proxy = proxy
+        self._proxy: Gio.DBusProxy = proxy
         self.path: str = proxy.get_object_path()
-        self.snapshot = DeviceSnapshot.from_props(self.path, _cached_props(proxy))
-        self._handler = proxy.connect("g-properties-changed", self._on_properties_changed)
+        self.snapshot: DeviceSnapshot = DeviceSnapshot.from_props(self.path, _cached_props(proxy))
+        self._handler: int = proxy.connect("g-properties-changed", self._on_properties_changed)
         if DEBUG:
             log.debug("device %s: %s", self.path, self.snapshot)
 
@@ -90,7 +100,8 @@ class DeviceProxy(GObject.Object):
 
         def done(proxy: Gio.DBusProxy, result: Gio.AsyncResult) -> None:
             try:
-                (raw,) = proxy.call_finish(result).unpack()
+                # GetHistory returns a(xdu): (time, value, state) triples
+                raw = cast("list[tuple[int, float, int]]", _unpack_reply(proxy.call_finish(result)))
             except GLib.Error as err:
                 log.warning("GetHistory(%s, %s) failed: %s", self.path, kind, err.message)
                 raw = []
@@ -116,7 +127,7 @@ class UPowerClient(GObject.Object):
     ``status`` is one of "connecting", "ready" (initial devices loaded) or "unavailable".
     """
 
-    __gsignals__ = {  # noqa: RUF012
+    __gsignals__: ClassVar[dict[str, tuple[GObject.SignalFlags, type | None, tuple[type, ...]]]] = {
         "device-added": (GObject.SignalFlags.RUN_FIRST, None, (GObject.Object,)),
         "device-removed": (GObject.SignalFlags.RUN_FIRST, None, (str,)),
         "ac-changed": (GObject.SignalFlags.RUN_FIRST, None, (bool,)),
@@ -126,11 +137,11 @@ class UPowerClient(GObject.Object):
     def __init__(self) -> None:
         super().__init__()
         self.devices: dict[str, DeviceProxy] = {}
-        self.status = "connecting"
-        self.ac_online = False
+        self.status: str = "connecting"
+        self.ac_online: bool = False
         self._manager: Gio.DBusProxy | None = None
         self._pending: set[str] = set()
-        self._watch_id = 0
+        self._watch_id: int = 0
 
     @property
     def available(self) -> bool:
@@ -196,24 +207,27 @@ class UPowerClient(GObject.Object):
             return
         self._manager = manager
         manager.connect("g-signal", self._on_manager_signal)
-        manager.connect("g-properties-changed", lambda *_: self._update_ac())
+        manager.connect("g-properties-changed", self._on_manager_properties_changed)
         self._update_ac()
         manager.call(
             "EnumerateDevices", None, Gio.DBusCallFlags.NONE, -1, None, self._on_enumerated
         )
 
+    def _on_manager_properties_changed(self, *_args: object) -> None:
+        self._update_ac()
+
     def _update_ac(self) -> None:
         if self._manager is None:
             return
         on_battery = self._manager.get_cached_property("OnBattery")
-        online = on_battery is not None and not on_battery.unpack()
+        online = on_battery is not None and not _unpack(on_battery)
         if online != self.ac_online:
             self.ac_online = online
             self.emit("ac-changed", online)
 
     def _on_enumerated(self, proxy: Gio.DBusProxy, result: Gio.AsyncResult) -> None:
         try:
-            (paths,) = proxy.call_finish(result).unpack()
+            paths = cast("list[str]", _unpack_reply(proxy.call_finish(result)))
         except GLib.Error as err:
             log.error("EnumerateDevices failed: %s", err.message)
             self._set_status("unavailable")
@@ -229,10 +243,13 @@ class UPowerClient(GObject.Object):
     def _on_manager_signal(
         self, _proxy: Gio.DBusProxy, _sender: str, signal: str, params: GLib.Variant
     ) -> None:
+        if signal not in ("DeviceAdded", "DeviceRemoved"):
+            return
+        path = cast("str", _unpack_reply(params))
         if signal == "DeviceAdded":
-            self._add_device(params.unpack()[0])
-        elif signal == "DeviceRemoved":
-            self._remove_device(params.unpack()[0])
+            self._add_device(path)
+        else:
+            self._remove_device(path)
 
     # --- devices ------------------------------------------------------------
 

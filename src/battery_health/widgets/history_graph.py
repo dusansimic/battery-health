@@ -8,15 +8,13 @@ import statistics
 import time
 
 import cairo
-import gi
 
-gi.require_version("Gtk", "4.0")
-gi.require_version("PangoCairo", "1.0")
-from gi.repository import Gtk, PangoCairo  # noqa: E402
+from .. import format as fmt
+from .._gi import Gtk, PangoCairo
+from ..model import HistoryPoint, State
+from . import colors
 
-from .. import format as fmt  # noqa: E402
-from ..model import HistoryPoint, State  # noqa: E402
-from . import colors  # noqa: E402
+type CairoContext = cairo.Context[cairo.Surface]  # lazy: not subscriptable at runtime
 
 PAD_LEFT = 60
 PAD_RIGHT = 12
@@ -35,7 +33,7 @@ def nice_ceiling(value: float) -> float:
     """Round up to 1/2/5 × 10^n so the axis gets readable ticks."""
     if value <= 0:
         return 1.0
-    exp = 10 ** math.floor(math.log10(value))
+    exp = 10.0 ** math.floor(math.log10(value))
     for step in (1, 2, 5, 10):
         if value <= step * exp:
             return step * exp
@@ -45,11 +43,11 @@ def nice_ceiling(value: float) -> float:
 class HistoryGraph(Gtk.DrawingArea):
     def __init__(self, unit: str, y_max: float | None = None) -> None:
         super().__init__()
-        self._unit = unit
-        self._fixed_max = y_max
+        self._unit: str = unit
+        self._fixed_max: float | None = y_max
         self._points: list[HistoryPoint] = []
-        self._span = 86400
-        self._end = time.time()
+        self._span: int = 86400
+        self._end: float = time.time()
         self.set_content_height(170)
         self.set_hexpand(True)
         self.set_draw_func(self._draw)
@@ -62,7 +60,7 @@ class HistoryGraph(Gtk.DrawingArea):
 
     # --- drawing -------------------------------------------------------------
 
-    def _text(self, cr: cairo.Context, text: str, x: float, y: float, align: str = "left") -> None:
+    def _text(self, cr: CairoContext, text: str, x: float, y: float, align: str = "left") -> None:
         layout = PangoCairo.create_layout(cr)
         base = self.get_pango_context().get_font_description()
         desc = base.copy() if base is not None else None
@@ -78,7 +76,7 @@ class HistoryGraph(Gtk.DrawingArea):
         cr.move_to(x, y - h / 2)
         PangoCairo.show_layout(cr, layout)
 
-    def _draw(self, _area: Gtk.DrawingArea, cr: cairo.Context, width: int, height: int) -> None:
+    def _draw(self, _area: Gtk.DrawingArea, cr: CairoContext, width: int, height: int) -> None:
         fg = colors.foreground(self)
         x0, x1 = PAD_LEFT, width - PAD_RIGHT
         y0, y1 = PAD_TOP, height - PAD_BOTTOM
