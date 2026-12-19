@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+#MISE description="Build the Flatpak repo and a single-file bundle in a container"
+set -euo pipefail
+
+exec tools/flatpak-container.sh -- sh -euc '
+  flatpak-builder --force-clean --disable-rofiles-fuse \
+    --state-dir=.flatpak-builder --repo=repo build-dir "$0.yml"
+  flatpak build-bundle repo battery-health.flatpak "$0"
+' "$FLATPAK_ID"
