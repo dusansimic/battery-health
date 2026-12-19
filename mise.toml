@@ -58,7 +58,7 @@ run = "dbus-run-session -- xvfb-run -a uv run pytest tests/ui"
 [tasks."test:e2e"]
 description = "Run the end-to-end tests with dogtail"
 depends = ["sync"]
-run = "uv run --group e2e pytest tests/e2e || [ $? -eq 5 ]"
+run = "uv run --group e2e pytest tests/e2e"
 
 [tasks.test]
 description = "Run the unit, integration and UI tests"
