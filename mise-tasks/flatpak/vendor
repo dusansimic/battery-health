@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+#MISE description="Regenerate flatpak/python3-uv-build.yaml from the uv_build range in pyproject.toml"
+set -euo pipefail
+
+# One source of truth: the build-system requirement in pyproject.toml.
+requirement=$(python - <<'PY'
+import tomllib
+
+with open("pyproject.toml", "rb") as f:
+    requires = tomllib.load(f)["build-system"]["requires"]
+print(next(r for r in requires if r.startswith("uv_build")))
+PY
+)
+
+tools_dir="${XDG_CACHE_HOME:-$HOME/.cache}/battery-health/flatpak-builder-tools"
+if [ -d "$tools_dir/.git" ]; then
+  git -C "$tools_dir" pull --ff-only
+else
+  mkdir -p "$(dirname "$tools_dir")"
+  git clone --depth 1 https://github.com/flatpak/flatpak-builder-tools "$tools_dir"
+fi
+
+# --runtime runs "flatpak run" for the SDK. The host has no Flatpak, so use the container.
+# The container has uv, and the SDK is installed in it.
+exec tools/flatpak-container.sh -v "$tools_dir":/flatpak-builder-tools:Z -- sh -euc '
+  uv run --project /flatpak-builder-tools/pip --with pyyaml \
+    python /flatpak-builder-tools/pip/flatpak-pip-generator.py \
+    --runtime org.gnome.Sdk//51 --prefer-wheels=uv-build --build-only --yaml \
+    -o flatpak/python3-uv-build "$0"
+' "$requirement"

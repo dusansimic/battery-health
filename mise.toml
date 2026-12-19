@@ -1,0 +1,91 @@
+min_version = "2026.12.12"
+
+[tools]
+# Must match org.gnome.Platform//51 (CPython 3.14.x).
+python = "3.14"
+uv = "0.14"
+
+[settings]
+# uv creates and owns .venv. mise only activates it.
+python.uv_venv_auto = "source"
+
+[env]
+# uv must use the mise Python. It must never download its own.
+UV_PYTHON = { value = "{{ tools.python.path }}", tools = true }
+UV_PYTHON_DOWNLOADS = "never"
+FLATPAK_ID = "io.github.dusansimic.BatteryHealth"
+FLATPAK_IMAGE = "ghcr.io/flathub-infra/flatpak-github-actions:gnome-51"
+# Set CONTAINER_ENGINE=docker to use Docker.
+CONTAINER_ENGINE = "{{ get_env(name='CONTAINER_ENGINE', default='podman') }}"
+
+# --- Python ----------------------------------------------------------------
+
+[tasks.sync]
+description = "Install Python dependencies from uv.lock"
+run = "uv sync --locked"
+sources = ["pyproject.toml", "uv.lock"]
+outputs = { auto = true }
+
+[tasks.run]
+description = "Run the app"
+depends = ["sync"]
+run = "uv run battery-health"
+
+[tasks."run:debug"]
+description = "Run the app and log D-Bus snapshots"
+depends = ["sync"]
+env = { BATTERY_HEALTH_DEBUG = "1" }
+run = "uv run battery-health"
+
+[tasks.test]
+description = "Run the tests"
+depends = ["sync"]
+run = "uv run pytest"
+
+[tasks.lint]
+description = "Check code with ruff"
+depends = ["sync"]
+run = ["uv run ruff check", "uv run ruff format --check"]
+
+[tasks.fmt]
+description = "Fix lint findings and format the code"
+depends = ["sync"]
+run = ["uv run ruff check --fix", "uv run ruff format"]
+
+[tasks.typecheck]
+description = "Type check with basedpyright"
+depends = ["sync"]
+run = "uv run basedpyright"
+
+[tasks.check]
+description = "Lint, type check and test"
+depends = ["lint", "typecheck", "test"]
+
+[tasks.outdated]
+description = "Show Python dependencies with newer versions"
+depends = ["sync"]
+run = "uv tree --outdated --depth 1"
+
+[tasks.screenshots]
+description = "Render the README and AppStream screenshots"
+depends = ["sync"]
+run = [
+  "uv run python tools/screenshot.py --page overview -o data/screenshots/overview.png",
+  "uv run python tools/screenshot.py --page detail -o data/screenshots/detail.png",
+  "uv run python tools/screenshot.py --page history -o data/screenshots/history.png",
+]
+
+# --- Flatpak ---------------------------------------------------------------
+# The host has no Flatpak. The tasks build and lint in a container.
+# Tasks flatpak:build, flatpak:lint and flatpak:vendor are in mise-tasks/flatpak/.
+
+[tasks."flatpak:install"]
+description = "Install the bundle for this user (needs Flatpak on the host; last worktree wins)"
+depends = ["flatpak:build"]
+run = """
+command -v flatpak >/dev/null || {
+  echo "flatpak:install needs Flatpak on the host. Install Flatpak, or use the bundle battery-health.flatpak on another machine." >&2
+  exit 1
+}
+flatpak install --user -y --bundle battery-health.flatpak
+"""

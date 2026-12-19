@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+#MISE description="Run the Flathub linter on the manifest and the repo"
+#MISE depends=["flatpak:build"]
+set -euo pipefail
+
+exec tools/flatpak-container.sh -- sh -uc '
+  status=0
+  flatpak-builder-lint manifest "$0.yml" || status=1
+  flatpak-builder-lint repo repo || status=1
+  exit $status
+' "$FLATPAK_ID"
