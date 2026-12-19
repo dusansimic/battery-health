@@ -4,19 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-import gi
-
-gi.require_version("Adw", "1")
-gi.require_version("Gtk", "4.0")
-gi.require_version("Pango", "1.0")
-from gi.repository import Adw, GLib, Gtk, Pango  # noqa: E402
-
-from .. import format as fmt  # noqa: E402
-from ..model import DeviceSnapshot, Technology, WarningLevel  # noqa: E402
-from ..upower import DeviceProxy  # noqa: E402
-from .charge_bar import ChargeBar  # noqa: E402
-from .device_card import HEALTH_CLASSES, set_exclusive_class, state_text  # noqa: E402
-from .history_graph import HistoryGraph  # noqa: E402
+from .. import format as fmt
+from .._gi import Adw, GLib, Gtk, Pango
+from ..model import DeviceSnapshot, HistoryPoint, Technology, WarningLevel
+from ..upower import DeviceProxy, HistoryCallback
+from .charge_bar import ChargeBar
+from .device_card import HEALTH_CLASSES, set_exclusive_class, state_text
+from .history_graph import HistoryGraph
 
 Getter = Callable[[DeviceSnapshot], str | None]
 
@@ -161,8 +155,8 @@ SECTIONS: list[tuple[str, list[tuple[str, Getter]]]] = [
 class InfoRow(Adw.ActionRow):
     def __init__(self, title: str, getter: Getter) -> None:
         super().__init__(title=title)
-        self.getter = getter
-        self.value = Gtk.Label(
+        self.getter: Getter = getter
+        self.value: Gtk.Label = Gtk.Label(
             xalign=1, selectable=True, ellipsize=Pango.EllipsizeMode.MIDDLE, max_width_chars=48
         )
         self.value.add_css_class("dim-label")
@@ -191,10 +185,10 @@ class GraphCard(Gtk.Box):
 class DetailPage(Adw.NavigationPage):
     def __init__(self, device: DeviceProxy) -> None:
         super().__init__(title=device.snapshot.display_name, tag=device.path)
-        self.device = device
-        self._range = DEFAULT_RANGE
-        self._timer = 0
-        self._generation = 0
+        self.device: DeviceProxy = device
+        self._range: int = DEFAULT_RANGE
+        self._timer: int = 0
+        self._generation: int = 0
 
         view = Adw.ToolbarView()
         view.add_top_bar(Adw.HeaderBar())
@@ -207,23 +201,23 @@ class DetailPage(Adw.NavigationPage):
         hero = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         hero.add_css_class("detail-hero")
         top = Gtk.Box(spacing=16)
-        self.icon = Gtk.Image(pixel_size=56)
-        self.level = Gtk.Label(xalign=0)
+        self.icon: Gtk.Image = Gtk.Image(pixel_size=56)
+        self.level: Gtk.Label = Gtk.Label(xalign=0)
         self.level.add_css_class("battery-level")
         texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, hexpand=True)
-        self.subtitle = Gtk.Label(xalign=0)
+        self.subtitle: Gtk.Label = Gtk.Label(xalign=0)
         self.subtitle.add_css_class("dim-label")
         texts.append(self.level)
         texts.append(self.subtitle)
-        self.health_badge = Gtk.Label(valign=Gtk.Align.CENTER)
+        self.health_badge: Gtk.Label = Gtk.Label(valign=Gtk.Align.CENTER)
         self.health_badge.add_css_class("health-badge")
         top.append(self.icon)
         top.append(texts)
         top.append(self.health_badge)
-        self.bar = ChargeBar()
-        self.exceeds = Gtk.Label(
+        self.bar: ChargeBar = ChargeBar()
+        self.exceeds: Gtk.Label = Gtk.Label(
             label="This battery reports more capacity than its design value. "
-            "UPower caps health at 100 %.",
+            + "UPower caps health at 100 %.",
             xalign=0,
             wrap=True,
         )
@@ -246,7 +240,7 @@ class DetailPage(Adw.NavigationPage):
             self.groups.append((group, info_rows))
 
         # history
-        self.history_group = Adw.PreferencesGroup(title="History")
+        self.history_group: Adw.PreferencesGroup = Adw.PreferencesGroup(title="History")
         toggles = Adw.ToggleGroup(valign=Gtk.Align.CENTER)
         toggles.add_css_class("round")
         for span in RANGES:
@@ -254,8 +248,8 @@ class DetailPage(Adw.NavigationPage):
         toggles.set_active_name(str(self._range))
         toggles.connect("notify::active-name", self._on_range_changed)
         self.history_group.set_header_suffix(toggles)
-        self.charge_graph = HistoryGraph("%", y_max=100)
-        self.rate_graph = HistoryGraph("W")
+        self.charge_graph: HistoryGraph = HistoryGraph("%", y_max=100)
+        self.rate_graph: HistoryGraph = HistoryGraph("W")
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         box.append(GraphCard("Charge", self.charge_graph))
         box.append(GraphCard("Power", self.rate_graph))
@@ -273,7 +267,7 @@ class DetailPage(Adw.NavigationPage):
         self.history_group.add(box)
         prefs.add(self.history_group)
 
-        self._handler = device.connect("changed", lambda *_: self.update())
+        self._handler: int = device.connect("changed", lambda *_: self.update())
         self.connect("showing", lambda *_: self._start_history())
         self.connect("hidden", lambda *_: self._stop_history())
         self.update()
@@ -344,8 +338,8 @@ class DetailPage(Adw.NavigationPage):
         self._generation += 1
         gen = self._generation
 
-        def apply(graph: HistoryGraph) -> Callable[[list], None]:
-            def cb(points: list) -> None:
+        def apply(graph: HistoryGraph) -> HistoryCallback:
+            def cb(points: list[HistoryPoint]) -> None:
                 if gen == self._generation:  # drop stale responses
                     graph.set_points(points, span)
 

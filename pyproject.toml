@@ -47,11 +47,20 @@ select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
 # typographic characters (–, −, ×) in UI strings are intentional
 ignore = ["RUF001", "RUF002"]
 
+[tool.ruff.lint.per-file-ignores]
+# gi.require_version must run before the gi.repository import
+"src/battery_health/_gi.py" = ["E402"]
+
 [tool.basedpyright]
-typeCheckingMode = "standard"
+typeCheckingMode = "recommended"
+enableTypeIgnoreComments = false
+reportUnnecessaryTypeIgnoreComment = "warning"
+include = ["src", "tests", "tools"]
 pythonVersion = "3.14"
 # gi.repository modules are generated at runtime; stubs come from pygobject-stubs
 reportMissingModuleSource = false
+# GTK/GLib setters, connect() and add_*() return values (handler ids, pages) that callers ignore
+reportUnusedCallResult = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

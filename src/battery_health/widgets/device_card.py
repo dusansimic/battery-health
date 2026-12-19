@@ -2,16 +2,13 @@
 
 from __future__ import annotations
 
-import gi
+from typing import ClassVar
 
-gi.require_version("Gtk", "4.0")
-gi.require_version("Pango", "1.0")
-from gi.repository import GObject, Gtk, Pango  # noqa: E402
-
-from .. import format as fmt  # noqa: E402
-from ..model import DeviceSnapshot, DeviceType, State  # noqa: E402
-from ..upower import DeviceProxy  # noqa: E402
-from .charge_bar import ChargeBar  # noqa: E402
+from .. import format as fmt
+from .._gi import GObject, Gtk, Pango
+from ..model import DeviceSnapshot, DeviceType, State
+from ..upower import DeviceProxy
+from .charge_bar import ChargeBar
 
 HEALTH_CLASSES = ("health-good", "health-fair", "health-poor", "health-unknown")
 STATE_CLASSES = (
@@ -46,20 +43,20 @@ class StatTile(Gtk.Box):
         self.set_hexpand(True)
         cap = Gtk.Label(label=caption.upper(), xalign=0)
         cap.add_css_class("stat-caption")
-        self.value = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END)
+        self.value: Gtk.Label = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END)
         self.value.add_css_class("stat-value")
         self.append(cap)
         self.append(self.value)
 
 
 class DeviceCard(Gtk.Button):
-    __gsignals__ = {  # noqa: RUF012
+    __gsignals__: ClassVar[dict[str, tuple[GObject.SignalFlags, type | None, tuple[type, ...]]]] = {
         "open": (GObject.SignalFlags.RUN_FIRST, None, ()),
     }
 
     def __init__(self, device: DeviceProxy) -> None:
         super().__init__()
-        self.device = device
+        self.device: DeviceProxy = device
         self.add_css_class("card")
         self.add_css_class("device-card")
         self.set_size_request(320, -1)
@@ -73,17 +70,17 @@ class DeviceCard(Gtk.Button):
 
         # header: icon, name, state pill
         header = Gtk.Box(spacing=12)
-        self.icon = Gtk.Image(pixel_size=32)
+        self.icon: Gtk.Image = Gtk.Image(pixel_size=32)
         self.icon.add_css_class("device-icon")
         names = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, hexpand=True)
-        self.title = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END)
+        self.title: Gtk.Label = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END)
         self.title.add_css_class("heading")
-        self.subtitle = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END)
+        self.subtitle: Gtk.Label = Gtk.Label(xalign=0, ellipsize=Pango.EllipsizeMode.END)
         self.subtitle.add_css_class("caption")
         self.subtitle.add_css_class("dim-label")
         names.append(self.title)
         names.append(self.subtitle)
-        self.pill = Gtk.Label(valign=Gtk.Align.CENTER)
+        self.pill: Gtk.Label = Gtk.Label(valign=Gtk.Align.CENTER)
         self.pill.add_css_class("state-pill")
         header.append(self.icon)
         header.append(names)
@@ -92,17 +89,17 @@ class DeviceCard(Gtk.Button):
 
         # level: big number + time / rate
         level = Gtk.Box(spacing=12)
-        self.level = Gtk.Label(xalign=0)
+        self.level: Gtk.Label = Gtk.Label(xalign=0)
         self.level.add_css_class("battery-level")
-        self.detail = Gtk.Label(xalign=0, valign=Gtk.Align.END, hexpand=True, wrap=True)
+        self.detail: Gtk.Label = Gtk.Label(xalign=0, valign=Gtk.Align.END, hexpand=True, wrap=True)
         self.detail.set_margin_bottom(8)
         self.detail.add_css_class("dim-label")
         level.append(self.level)
         level.append(self.detail)
         root.append(level)
 
-        self.bar = ChargeBar()
-        self.limit = Gtk.Label(xalign=1)
+        self.bar: ChargeBar = ChargeBar()
+        self.limit: Gtk.Label = Gtk.Label(xalign=1)
         self.limit.add_css_class("caption")
         self.limit.add_css_class("limit-label")
         bar_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
@@ -112,16 +109,19 @@ class DeviceCard(Gtk.Button):
 
         # stats
         stats = Gtk.Box(spacing=8, homogeneous=True)
-        self.health = StatTile("Health")
-        self.cycles = StatTile("Cycles")
-        self.capacity = StatTile("Full / design")
+        self.health: StatTile = StatTile("Health")
+        self.cycles: StatTile = StatTile("Cycles")
+        self.capacity: StatTile = StatTile("Full / design")
         for tile in (self.health, self.cycles, self.capacity):
             stats.append(tile)
         root.append(stats)
 
-        self.connect("clicked", lambda *_: self.emit("open"))
-        self._handler = device.connect("changed", lambda *_: self.update())
+        self.connect("clicked", self._on_clicked)
+        self._handler: int = device.connect("changed", lambda *_: self.update())
         self.update()
+
+    def _on_clicked(self, _button: Gtk.Button) -> None:
+        self.emit("open")
 
     def disconnect_device(self) -> None:
         if self._handler:

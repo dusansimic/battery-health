@@ -5,19 +5,18 @@ from __future__ import annotations
 import math
 
 import cairo
-import gi
 
-gi.require_version("Gtk", "4.0")
-from gi.repository import Gtk  # noqa: E402
+from .._gi import Gtk
+from . import colors
 
-from . import colors  # noqa: E402
+type CairoContext = cairo.Context[cairo.Surface]  # lazy: not subscriptable at runtime
 
 BAR_HEIGHT = 10
 COARSE_STEPS = 4
 STEP_GAP = 6
 
 
-def _rounded_rect(cr: cairo.Context, x: float, y: float, w: float, h: float, r: float) -> None:
+def _rounded_rect(cr: CairoContext, x: float, y: float, w: float, h: float, r: float) -> None:
     r = min(r, w / 2, h / 2)
     cr.new_sub_path()
     cr.arc(x + w - r, y + r, r, -math.pi / 2, 0)
@@ -30,7 +29,7 @@ def _rounded_rect(cr: cairo.Context, x: float, y: float, w: float, h: float, r: 
 class ChargeBar(Gtk.DrawingArea):
     def __init__(self) -> None:
         super().__init__()
-        self._fraction = 0.0
+        self._fraction: float = 0.0
         self._steps: int | None = None
         self._limit: float | None = None
         self.set_content_height(BAR_HEIGHT + 6)
@@ -48,7 +47,7 @@ class ChargeBar(Gtk.DrawingArea):
         self._limit = None
         self.queue_draw()
 
-    def _draw(self, _area: Gtk.DrawingArea, cr: cairo.Context, width: int, height: int) -> None:
+    def _draw(self, _area: Gtk.DrawingArea, cr: CairoContext, width: int, height: int) -> None:
         fg = colors.foreground(self)
         y = (height - BAR_HEIGHT) / 2
         radius = BAR_HEIGHT / 2
