@@ -10,6 +10,12 @@ bus) through `Gio.DBusProxy`. Live updates come from `PropertiesChanged` and
 
 ## Requirements
 
+[Install mise](https://mise.jdx.dev/getting-started.html). Then run `mise install`
+in the project directory. It installs these tools:
+
+- Python 3.14. It matches the GNOME 51 Flatpak runtime.
+- uv 0.14. uv uses the Python from mise. It never downloads its own.
+
 PyGObject is built from source, so these system packages are needed (Fedora):
 
 ```sh
@@ -18,60 +24,75 @@ sudo dnf install gtk4 libadwaita upower gobject-introspection-devel cairo-devel 
 
 ## Development
 
-```sh
-uv sync
-uv run battery-health                  # run the app
-BATTERY_HEALTH_DEBUG=1 uv run battery-health   # log D-Bus snapshots
+Run all tasks with mise. Run `mise tasks` to list them.
 
-uv run pytest
-uv run ruff check && uv run ruff format --check
-uv run basedpyright
+```sh
+mise install        # one-time: install Python and uv
+mise run run        # run the app
+mise run run:debug  # run the app with BATTERY_HEALTH_DEBUG=1 (logs D-Bus snapshots)
+mise run check      # lint, typecheck and test
 ```
 
+| Task          | What it does                                                   |
+| ------------- | -------------------------------------------------------------- |
+| `run`         | Run the app.                                                   |
+| `run:debug`   | Run the app and log D-Bus snapshots (`BATTERY_HEALTH_DEBUG=1`). |
+| `check`       | Run `lint`, `typecheck` and `test`.                            |
+| `lint`        | Check the code with ruff (lint and format check).              |
+| `fmt`         | Fix lint findings and format the code.                         |
+| `typecheck`   | Type check with basedpyright (recommended mode).               |
+| `test`        | Run the tests with pytest.                                     |
+| `outdated`    | Show dependencies that have newer versions.                    |
+| `screenshots` | Render the README and AppStream screenshots.                   |
+| `sync`        | Install dependencies from `uv.lock`. Other tasks run it first. |
+
 `pyproject.toml` configures `pygobject-stubs` for GTK 4 (`[tool.uv.config-settings-package]`).
+
+### Code layout
+
+Import GI namespaces from `battery_health._gi`. Do not call `gi.require_version`
+in other modules. The modules `model.py` and `format.py` must not import `gi`.
+This keeps them testable without GTK.
 
 ## Install
 
 ### Flatpak
 
 The manifest is `io.github.dusansimic.BatteryHealth.yml` (GNOME 51 runtime). The
-runtime provides PyGObject and pycairo; the only extra module is the `uv_build`
-backend, vendored as wheels in `flatpak/python3-uv-build.yaml`, so the build
-runs offline. The sandbox gets the usual display permissions and
+runtime provides PyGObject and pycairo. The only extra module is the `uv_build`
+backend. It is vendored as wheels in `flatpak/python3-uv-build.yaml`, so the
+build runs offline. The sandbox gets the usual display permissions and
 `--system-talk-name=org.freedesktop.UPower`, nothing else.
 
+The Flatpak tasks build and lint in the container
+`ghcr.io/flathub-infra/flatpak-github-actions:gnome-51`. Flatpak is not needed
+on the host. You need Podman. To use Docker, set `CONTAINER_ENGINE=docker`.
+
 ```sh
-# one-time
-flatpak install --user flathub org.flatpak.Builder org.gnome.Sdk//51 org.gnome.Platform//51
-
-# build and install for your user
-flatpak run org.flatpak.Builder --user --install --force-clean \
-  --install-deps-from=flathub --repo=repo build-dir io.github.dusansimic.BatteryHealth.yml
+mise run flatpak:build    # build repo/ and the bundle battery-health.flatpak
+mise run flatpak:lint     # run the Flathub linter (builds first)
+mise run flatpak:install  # install the bundle for your user
 flatpak run io.github.dusansimic.BatteryHealth
-
-# Flathub linter
-flatpak run --command=flatpak-builder-lint org.flatpak.Builder manifest io.github.dusansimic.BatteryHealth.yml
-flatpak run --command=flatpak-builder-lint org.flatpak.Builder repo repo
-
-# single-file bundle
-flatpak build-bundle repo battery-health.flatpak io.github.dusansimic.BatteryHealth
 ```
 
-Until the repository is public, the linter reports `appid-url-not-reachable`
-and the screenshot errors (`appstream-missing-screenshots`,
-`appstream-screenshots-not-mirrored-in-ostree`). The screenshot URLs in the
-metainfo point at `data/screenshots/` on GitHub.
+`flatpak:install` needs Flatpak on the host. It installs the bundle for your
+user. If you use several worktrees, the last install wins.
+
+Until the repository is public, the linter reports these errors:
+`appid-url-not-reachable`, `appstream-screenshots-not-mirrored-in-ostree` and
+`appstream-external-screenshot-url`. The screenshot URLs in the metainfo point
+at `data/screenshots/` on GitHub.
 
 When the `uv_build` version range in `pyproject.toml` changes, regenerate the
-vendored module with
-[flatpak-pip-generator](https://github.com/flatpak/flatpak-builder-tools/tree/master/pip):
+vendored module:
 
 ```sh
-uv run --project <flatpak-builder-tools>/pip --with pyyaml \
-  python <flatpak-builder-tools>/pip/flatpak-pip-generator.py \
-  --runtime org.gnome.Sdk//51 --prefer-wheels=uv-build --build-only --yaml \
-  -o flatpak/python3-uv-build 'uv_build>=0.14.0,<0.15.0'
+mise run flatpak:vendor
 ```
+
+The task reads the range from `pyproject.toml`. It runs
+[flatpak-pip-generator](https://github.com/flatpak/flatpak-builder-tools/tree/master/pip)
+in the container and writes `flatpak/python3-uv-build.yaml`.
 
 ### uv tool
 
@@ -83,12 +104,11 @@ install -Dm644 data/icons/io.github.dusansimic.BatteryHealth.svg -t ~/.local/sha
 
 ## Screenshots
 
-`tools/screenshot.py` renders the window with the real UPower devices:
+`tools/screenshot.py` renders the window with the real UPower devices. The
+`screenshots` task renders all three images into `data/screenshots/`:
 
 ```sh
-uv run python tools/screenshot.py --page overview -o data/screenshots/overview.png
-uv run python tools/screenshot.py --page detail -o data/screenshots/detail.png
-uv run python tools/screenshot.py --page history -o data/screenshots/history.png
+mise run screenshots
 ```
 
 ## How health is calculated
