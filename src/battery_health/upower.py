@@ -100,7 +100,7 @@ class DeviceProxy(GObject.Object):
 
         def done(proxy: Gio.DBusProxy, result: Gio.AsyncResult) -> None:
             try:
-                # GetHistory returns a(xdu): (time, value, state) triples
+                # GetHistory returns a(udu): (time, value, state) triples
                 raw = cast("list[tuple[int, float, int]]", _unpack_reply(proxy.call_finish(result)))
             except GLib.Error as err:
                 log.warning("GetHistory(%s, %s) failed: %s", self.path, kind, err.message)

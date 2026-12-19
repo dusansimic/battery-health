@@ -63,6 +63,7 @@ enableTypeIgnoreComments = false
 reportUnnecessaryTypeIgnoreComment = "warning"
 include = ["src", "tests", "tools"]
 pythonVersion = "3.14"
+extraPaths = ["src", "tests"]
 # gi.repository modules are generated at runtime; stubs come from pygobject-stubs
 reportMissingModuleSource = false
 # GTK/GLib setters, connect() and add_*() return values (handler ids, pages) that callers ignore
@@ -71,4 +72,7 @@ reportUnusedCallResult = false
 [tool.pytest.ini_options]
 testpaths = ["tests/unit", "tests/integration", "tests/ui"]
 addopts = "--strict-markers"
+pythonpath = ["tests"]
+# PyGObject 3.58 calls deprecated asyncio policy APIs on every main loop iteration
+filterwarnings = ["ignore::DeprecationWarning:gi.events"]
 timeout = 30
